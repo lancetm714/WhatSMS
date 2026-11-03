@@ -13,6 +13,8 @@ WhatsApp → SMS relay. Messages sent to a WhatsApp number are forwarded as SMS 
 - **Multi-destination**: Send to multiple phone numbers per message
 - **Group support**: Shows `(GroupName) SenderName:` prefix in SMS
 - **Web GUI**: Live logs (SSE), QR code display, destination management, outbox (pending/failed with resend), stats
+- **Long messages**: Sent as one concatenated SMS instead of several texts
+- **Safe testing**: Dry-run mode and a no-send preview of encoding/segment counts
 - **Dockerized**: Ready for Synology NAS deployment
 - **Persistent**: SQLite storage, survives restarts
 
@@ -45,6 +47,10 @@ node index.js
 ```
 docker compose up -d
 ```
+
+Images are published to `ghcr.io/lancetm714/whatsms` as `:latest`, `:1.1`,
+`:1.1.0` and `:sha-<commit>`. Pin a version tag in production. See
+[CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Environment
 

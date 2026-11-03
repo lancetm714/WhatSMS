@@ -1,0 +1,53 @@
+# Changelog
+
+All notable changes to WhatSMS are documented here. This project follows
+[Semantic Versioning](https://semver.org/).
+
+## [1.1.0] - 2026-11-03
+
+### Added
+
+- Reliable delivery: persistent SQLite outbox with exponential-backoff retries
+  and textbee delivery-status polling.
+- `SMS_SPLIT_MODE` with a new `multipart` default. Long messages are sent in one
+  request and delivered as a single concatenated SMS instead of several texts.
+- `SMS_DRY_RUN=true` to exercise the full WhatsApp/outbox pipeline without
+  calling textbee, plus `POST /api/preview` and a **Preview (no send)** button in
+  the GUI for checking encoding, character and segment counts.
+- Send pacing (`SMS_SEND_DELAY_MS`) and a carrier send-limit cooldown
+  (`SMS_COOLDOWN_MS`).
+- Destination management from the GUI and WhatsApp (`!dest add/remove/list`).
+- Automatic WhatsApp reconnect with exponential backoff after disconnects.
+- Self-healing destination normalization on startup.
+
+### Changed
+
+- Destinations are normalized to 10-digit national numbers and validated before
+  being queued or dialed; invalid numbers are rejected in the GUI and `!dest add`.
+- Carrier "invalid number" failures are treated as permanent instead of being
+  retried.
+- Long messages are normalized to GSM-7 friendly punctuation where possible.
+
+### Fixed
+
+- 11-digit US numbers (`1XXXXXXXXXX`) causing carrier "Error Invalid Number"
+  replies and repeated error texts.
+- A stray `¿` at the start of a part when a split landed inside an emoji.
+- Chromium profile lock errors on container restart.
+- Group name lookups falling back to the group id.
+- Log timestamps now render in the viewer's local time.
+
+## [1.0.0] - 2026-07-16
+
+### Added
+
+- WhatsApp → SMS one-direction relay via textbee.dev.
+- Multi-destination support.
+- Web GUI with live logs (SSE), QR pairing and a stats dashboard.
+- Group chat support with `(GroupName) SenderName:` prefixes.
+- Destination management via the GUI or WhatsApp commands.
+- SQLite persistence across restarts.
+- Docker image published to `ghcr.io/lancetm714/whatsms`.
+
+[1.1.0]: https://github.com/lancetm714/WhatSMS/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/lancetm714/WhatSMS/releases/tag/v1.0.0
