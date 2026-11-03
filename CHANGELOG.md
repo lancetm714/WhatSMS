@@ -3,6 +3,14 @@
 All notable changes to WhatSMS are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.7] - 2026-11-03
+
+### Changed
+
+- Removed the duplicate **Destination** row from the GUI Config panel. The
+  Destinations section above already lists them; Config now shows Version,
+  Provider and Max parts.
+
 ## [1.1.6] - 2026-11-03
 
 ### Changed
@@ -108,6 +116,7 @@ All notable changes to WhatSMS are documented here. This project follows
 - SQLite persistence across restarts.
 - Docker image published to `ghcr.io/lancetm714/whatsms`.
 
+[1.1.7]: https://github.com/lancetm714/WhatSMS/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/lancetm714/WhatSMS/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/lancetm714/WhatSMS/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/lancetm714/WhatSMS/compare/v1.1.3...v1.1.4
