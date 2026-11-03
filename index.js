@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const config = require('./config');
+const { version: APP_VERSION } = require('./package.json');
 const db = require('./db');
 const { sendSms, getSmsBatch } = require('./textbee');
 const { normalizePhone, isValidPhone } = require('./phone');
@@ -47,6 +48,7 @@ function smsEnabled() {
 function smsConfigSummary() {
   const destinations = db.getGlobalDestinations();
   return {
+    version: APP_VERSION,
     provider: config.sms.dryRun ? 'dry-run' : (smsConfigured() ? 'textbee' : ''),
     dryRun: config.sms.dryRun,
     splitMode: config.sms.splitMode,
@@ -610,6 +612,7 @@ async function main() {
   app.get('/api/status', (req, res) => {
     res.json({
       service: 'WhatsApp \u2192 SMS Relay',
+      version: APP_VERSION,
       status: 'running',
       whatsapp: log.whatsappStatus,
       provider: config.textbee.apiKey ? 'textbee' : '',
@@ -710,6 +713,7 @@ async function main() {
     log.info('system', `GUI at http://localhost:${config.port}`);
   });
 
+  log.info('system', `WhatSMS v${APP_VERSION} starting...`);
   log.info('system', 'Starting WhatsApp client...');
   log.sendConfig(smsConfigSummary());
   async function initClient(retries = 5) {
@@ -900,6 +904,7 @@ const GUI_HTML = `<!DOCTYPE html>
     </section>
     <section>
       <h2>Config</h2>
+      <div class="config-row"><span class="key">Version</span><span class="val" id="cfg-version">-</span></div>
       <div class="config-row"><span class="key">Provider</span><span class="val" id="cfg-provider">-</span></div>
       <div class="config-row"><span class="key">Destination</span><span class="val" id="cfg-dest">-</span></div>
     </section>
@@ -933,6 +938,7 @@ const GUI_HTML = `<!DOCTYPE html>
   const statPending = document.getElementById('stat-pending');
   const statFailed = document.getElementById('stat-failed');
   const statConvos = document.getElementById('stat-convos');
+  const cfgVersion = document.getElementById('cfg-version');
   const cfgProvider = document.getElementById('cfg-provider');
   const cfgDest = document.getElementById('cfg-dest');
   const destList = document.getElementById('dest-list');
@@ -1000,6 +1006,8 @@ const GUI_HTML = `<!DOCTYPE html>
 
   function updateConfig(cfg) {
     if (!cfg) return;
+    cfgVersion.textContent = cfg.version ? 'v' + cfg.version : '-';
+
     const provider = cfg.provider || '';
     cfgProvider.textContent = provider || 'offline';
 
