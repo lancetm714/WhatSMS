@@ -16,6 +16,29 @@ function normalizeSmsText(text) {
     .replace(/\u00A0/g, ' ');
 }
 
+// Prefer a natural boundary so a split does not cut a sentence in half.
+function findSplitPoint(rest, max) {
+  const min = Math.floor(max / 2);
+
+  // Paragraph/line boundary first.
+  let cut = rest.lastIndexOf('\n', max);
+  if (cut >= min) return cut;
+
+  // Then the end of a sentence.
+  cut = Math.max(
+    rest.lastIndexOf('. ', max),
+    rest.lastIndexOf('! ', max),
+    rest.lastIndexOf('? ', max)
+  );
+  if (cut >= min) return cut + 1;
+
+  // Then a word boundary.
+  cut = rest.lastIndexOf(' ', max);
+  if (cut >= min) return cut;
+
+  return max;
+}
+
 // Split into standalone SMS bodies. Never cut a UTF-16 surrogate pair in half:
 // a lone surrogate is what turns an emoji into "¿" on the receiving phone.
 function splitSmsBody(text, max) {
@@ -25,8 +48,7 @@ function splitSmsBody(text, max) {
   const parts = [];
   let rest = out;
   while (rest.length > max) {
-    let cut = rest.lastIndexOf(' ', max);
-    if (cut < Math.floor(max / 2)) cut = max;
+    let cut = findSplitPoint(rest, max);
 
     // Back off one code unit if the cut would land inside a surrogate pair.
     const code = rest.charCodeAt(cut - 1);

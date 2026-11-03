@@ -21,6 +21,26 @@ test('multipart mode caps a message at SMS_MAX_PARTS', () => {
   assert.equal(parts.join('').replace(/\s+/g, ''), text.replace(/\s+/g, ''));
 });
 
+test('splits prefer a line boundary over cutting a sentence', () => {
+  const text = 'Section A\n' + 'x'.repeat(300) + '\nSection B\n' + 'y'.repeat(300);
+  const parts = buildSmsParts(text, 'multipart', 306, 3);
+  assert.equal(parts.length, 2);
+  assert.match(parts[0], /Section A/);
+  assert.ok(
+    parts[0].endsWith('Section B') || parts[1].startsWith('Section B'),
+    'split should land on the Section B line boundary'
+  );
+});
+
+test('splits prefer sentence boundaries when there are no newlines', () => {
+  const text = 'This is a sentence. '.repeat(35).trim();
+  const parts = buildSmsParts(text, 'multipart', 306, 3);
+  assert.equal(parts.length, 2);
+  for (const part of parts) {
+    assert.ok(part.endsWith('.'), JSON.stringify(part.slice(-20)));
+  }
+});
+
 test('maxParts 0 disables the cap', () => {
   const parts = buildSmsParts('x'.repeat(1000), 'multipart', 306, 0);
   assert.equal(parts.length, 1);
