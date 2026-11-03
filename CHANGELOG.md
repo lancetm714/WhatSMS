@@ -3,6 +3,17 @@
 All notable changes to WhatSMS are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - 2026-11-03
+
+### Fixed
+
+- Long messages keep their line breaks. Concatenated SMS with 5+ parts can have
+  their newlines flattened by some carriers/handsets when reassembled;
+  `SMS_MAX_PARTS` (default `3`) now keeps each outgoing message within the safe
+  range and splits longer text into additional messages.
+- CRLF (`\r\n`), bare CR, and Unicode line/paragraph separators are normalized to
+  `\n` before sending.
+
 ## [1.1.1] - 2026-11-03
 
 ### Fixed
@@ -60,6 +71,7 @@ All notable changes to WhatSMS are documented here. This project follows
 - SQLite persistence across restarts.
 - Docker image published to `ghcr.io/lancetm714/whatsms`.
 
+[1.1.2]: https://github.com/lancetm714/WhatSMS/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/lancetm714/WhatSMS/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/lancetm714/WhatSMS/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/lancetm714/WhatSMS/releases/tag/v1.0.0

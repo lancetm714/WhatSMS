@@ -49,7 +49,7 @@ docker compose up -d
 ```
 
 Images are published to `ghcr.io/lancetm714/whatsms` as `:latest`, `:1.1`,
-`:1.1.1` and `:sha-<commit>`. Pin a version tag in production. See
+`:1.1.2` and `:sha-<commit>`. Pin a version tag in production. See
 [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Environment
