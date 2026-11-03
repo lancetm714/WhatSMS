@@ -114,7 +114,7 @@ function splitByMaxParts(text, maxParts) {
 //            the recipient sees a single message and the phone does not fail.
 //            Capped at SMS_MAX_PARTS so long texts split into a few messages.
 // separate:  legacy behaviour; each chunk is its own SMS and its own request.
-function buildSmsParts(text, mode = 'multipart', maxLength = 306, maxParts = 3) {
+function buildSmsParts(text, mode = 'multipart', maxLength = 306, maxParts = 0) {
   const normalized = normalizeSmsText(text);
   if (!normalized) return [];
   if (mode === 'separate') return splitSmsBody(normalized, maxLength);

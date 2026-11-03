@@ -52,6 +52,7 @@ function smsConfigSummary() {
     provider: config.sms.dryRun ? 'dry-run' : (smsConfigured() ? 'textbee' : ''),
     dryRun: config.sms.dryRun,
     splitMode: config.sms.splitMode,
+    maxParts: config.sms.maxParts,
     hasDestination: destinations.length > 0 || !!config.defaultDestination,
     destination: destinations.length ? destinations.join(', ') : (config.defaultDestination || ''),
   };
@@ -908,6 +909,7 @@ const GUI_HTML = `<!DOCTYPE html>
       <div class="config-row"><span class="key">Version</span><span class="val" id="cfg-version">-</span></div>
       <div class="config-row"><span class="key">Provider</span><span class="val" id="cfg-provider">-</span></div>
       <div class="config-row"><span class="key">Destination</span><span class="val" id="cfg-dest">-</span></div>
+      <div class="config-row"><span class="key">Max parts</span><span class="val" id="cfg-max-parts">-</span></div>
     </section>
     <section>
       <h2>Test SMS</h2>
@@ -942,6 +944,7 @@ const GUI_HTML = `<!DOCTYPE html>
   const cfgVersion = document.getElementById('cfg-version');
   const cfgProvider = document.getElementById('cfg-provider');
   const cfgDest = document.getElementById('cfg-dest');
+  const cfgMaxParts = document.getElementById('cfg-max-parts');
   const destList = document.getElementById('dest-list');
   const destInput = document.getElementById('dest-input');
   const destAddBtn = document.getElementById('dest-add-btn');
@@ -1008,6 +1011,8 @@ const GUI_HTML = `<!DOCTYPE html>
   function updateConfig(cfg) {
     if (!cfg) return;
     cfgVersion.textContent = cfg.version ? 'v' + cfg.version : '-';
+
+    cfgMaxParts.textContent = cfg.maxParts ? String(cfg.maxParts) : 'No cap';
 
     const provider = cfg.provider || '';
     cfgProvider.textContent = provider || 'offline';
