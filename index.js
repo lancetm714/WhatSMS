@@ -849,7 +849,8 @@ const GUI_HTML = `<!DOCTYPE html>
   .dest-list .remove-btn { cursor: pointer; color: var(--red); font-size: 14px; line-height: 1; background: none; border: none; padding: 0 4px; }
   .dest-list .remove-btn:hover { opacity: .7; }
   .dest-add-row { display: flex; gap: 6px; margin-top: 8px; }
-  .dest-add-row input { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 5px 8px; border-radius: 4px; font-size: 12px; font-family: var(--font); }
+  .dest-add-row input, .dest-add-row textarea { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 5px 8px; border-radius: 4px; font-size: 12px; font-family: var(--font); }
+  .dest-add-row textarea { resize: vertical; min-height: 64px; }
   .dest-add-row button { background: var(--cyan); color: #fff; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; }
   .dest-add-row button:hover { opacity: .8; }
   .dest-empty { font-size: 12px; color: var(--text-dim); font-style: italic; }
@@ -913,8 +914,8 @@ const GUI_HTML = `<!DOCTYPE html>
       <div class="dest-add-row">
         <input type="text" id="test-number" placeholder="Number to send test to" />
       </div>
-      <div class="dest-add-row" style="margin-top:6px">
-        <input type="text" id="test-message" placeholder="Test message" />
+      <div class="dest-add-row" style="margin-top:6px;align-items:flex-start">
+        <textarea id="test-message" rows="4" placeholder="Test message (multi-line OK; Ctrl+Enter sends)"></textarea>
         <button id="test-send-btn">Send</button>
       </div>
       <div class="dest-add-row" style="margin-top:6px">
@@ -1095,7 +1096,7 @@ const GUI_HTML = `<!DOCTYPE html>
             + '<button class="remove-btn" data-action="requeue" data-id="' + item.id + '" title="Resend">&#8635;</button>'
             + '<button class="remove-btn" data-action="delete" data-id="' + item.id + '">&times;</button>'
             + '</span></div>'
-            + '<div style="font-size:11px;color:var(--text-dim);word-break:break-all">' + escapeHtml(item.body) + '</div>'
+            + '<div style="font-size:11px;color:var(--text-dim);word-break:break-all;white-space:pre-wrap">' + escapeHtml(item.body) + '</div>'
             + err
             + '</li>';
         }).join('');
@@ -1185,7 +1186,9 @@ const GUI_HTML = `<!DOCTYPE html>
   }
   testPreviewBtn.addEventListener('click', previewTest);
 
-  testMessage.addEventListener('keydown', function(e) { if (e.key === 'Enter') sendTest(); });
+  testMessage.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendTest();
+  });
   testNumber.addEventListener('keydown', function(e) { if (e.key === 'Enter') testMessage.focus(); });
 
   const evtSource = new EventSource('/api/logs');
