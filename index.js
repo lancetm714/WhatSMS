@@ -43,6 +43,18 @@ function smsEnabled() {
   return smsConfigured() || config.sms.dryRun;
 }
 
+// Summary used by the GUI header and Config panel.
+function smsConfigSummary() {
+  const destinations = db.getGlobalDestinations();
+  return {
+    provider: config.sms.dryRun ? 'dry-run' : (smsConfigured() ? 'textbee' : ''),
+    dryRun: config.sms.dryRun,
+    splitMode: config.sms.splitMode,
+    hasDestination: destinations.length > 0 || !!config.defaultDestination,
+    destination: destinations.length ? destinations.join(', ') : (config.defaultDestination || ''),
+  };
+}
+
 function isInvalidNumber(err) {
   if (!err) return false;
   const s = String(err).toLowerCase();
@@ -501,6 +513,7 @@ async function main() {
             return;
           }
           db.addDestination(number, normalized);
+          log.sendConfig(smsConfigSummary());
           await client.sendMessage(from, `\u2713 Added destination: ${normalized}`);
           log.info('system', `Destination added: ${normalized}`);
           return;
@@ -513,6 +526,7 @@ async function main() {
           }
           const normalized = normalizePhone(phone);
           db.removeDestination(number, normalized);
+          log.sendConfig(smsConfigSummary());
           await client.sendMessage(from, `\u2713 Removed destination: ${normalized || phone}`);
           log.info('system', `Destination removed: ${normalized || phone}`);
           return;
@@ -588,6 +602,10 @@ async function main() {
     }
   });
 
+  app.get('/api/config', (req, res) => {
+    res.json(smsConfigSummary());
+  });
+
   app.get('/api/status', (req, res) => {
     res.json({
       service: 'WhatsApp \u2192 SMS Relay',
@@ -611,13 +629,15 @@ async function main() {
       return res.status(400).json({ error: `Invalid phone number: ${phone}. Use a 10-digit US number, e.g. 7175550123.` });
     }
     db.addGlobalDestination(normalized);
+    log.sendConfig(smsConfigSummary());
     log.info('system', `Destination added via GUI: ${normalized}`);
     res.json({ success: true, destinations: db.getGlobalDestinations() });
   });
 
   app.delete('/api/destinations/:phone', (req, res) => {
-    const phone = decodeURIComponent(req.params.phone);
+    const phone = normalizePhone(decodeURIComponent(req.params.phone));
     db.removeGlobalDestination(phone);
+    log.sendConfig(smsConfigSummary());
     log.info('system', `Destination removed via GUI: ${phone}`);
     res.json({ success: true, destinations: db.getGlobalDestinations() });
   });
@@ -689,7 +709,7 @@ async function main() {
   });
 
   log.info('system', 'Starting WhatsApp client...');
-  log.sendConfig(config);
+  log.sendConfig(smsConfigSummary());
   async function initClient(retries = 5) {
     for (let i = 0; i < retries; i++) {
       try {
@@ -978,15 +998,29 @@ const GUI_HTML = `<!DOCTYPE html>
 
   function updateConfig(cfg) {
     if (!cfg) return;
-    cfgProvider.textContent = cfg.provider || '-';
-    cfgDest.textContent = cfg.hasDestination ? 'Set' : 'Not set';
-    if (cfg.provider) {
-      providerLabel.textContent = cfg.provider;
-      providerDot.className = 'dot green';
+    const provider = cfg.provider || '';
+    cfgProvider.textContent = provider || 'offline';
+
+    const destination = cfg.destination || '';
+    cfgDest.textContent = destination
+      ? (destination.length > 24 ? destination.slice(0, 21) + '...' : destination)
+      : 'Not set';
+    cfgDest.title = destination;
+
+    if (provider) {
+      providerLabel.textContent = provider;
+      providerDot.className = 'dot ' + (provider === 'dry-run' ? 'yellow' : 'green');
     } else {
-      providerLabel.textContent = '';
-      providerDot.className = 'dot';
+      providerLabel.textContent = 'offline';
+      providerDot.className = 'dot gray';
     }
+  }
+
+  function loadConfig() {
+    fetch('/api/config')
+      .then(r => r.json())
+      .then(updateConfig)
+      .catch(() => {});
   }
 
   function loadDestinations() {
@@ -1005,7 +1039,7 @@ const GUI_HTML = `<!DOCTYPE html>
             const phone = this.dataset.phone;
             fetch('/api/destinations/' + encodeURIComponent(phone), { method: 'DELETE' })
               .then(r => r.json())
-              .then(data => { if (data.success) loadDestinations(); })
+              .then(data => { if (data.success) { loadDestinations(); loadConfig(); } })
               .catch(() => {});
           });
         });
@@ -1023,7 +1057,7 @@ const GUI_HTML = `<!DOCTYPE html>
     })
       .then(r => r.json())
       .then(data => {
-        if (data.success) { destInput.value = ''; loadDestinations(); }
+        if (data.success) { destInput.value = ''; loadDestinations(); loadConfig(); }
       })
       .catch(() => {});
   });
@@ -1153,15 +1187,17 @@ const GUI_HTML = `<!DOCTYPE html>
           if (data.logs) data.logs.forEach(appendLog);
           if (data.status) setStatus(data.status);
           if (data.qr) showQr(data.qr);
+          if (data.config) updateConfig(data.config);
           loadDestinations();
           loadOutbox();
+          loadConfig();
           break;
         case 'log':
           appendLog(data.entry);
           break;
         case 'status':
           setStatus(data.status);
-          if (data.status === 'connected') loadDestinations();
+          if (data.status === 'connected') { loadDestinations(); loadConfig(); }
           break;
         case 'qr':
           showQr(data.dataUrl);

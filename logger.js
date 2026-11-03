@@ -10,6 +10,7 @@ class Logger extends EventEmitter {
     this.whatsappStatus = 'disconnected';
     this.sseClients = new Set();
     this.idCounter = 0;
+    this.config = null;
   }
 
   _emit(level, tag, message) {
@@ -58,11 +59,9 @@ class Logger extends EventEmitter {
   }
 
   sendConfig(cfg) {
-    this._broadcast({
-      type: 'config',
-      provider: cfg.textbee?.apiKey ? 'textbee' : '',
-      hasDestination: !!(cfg.defaultDestination),
-    });
+    // Cache it so clients that connect later still get the current values.
+    this.config = { type: 'config', ...cfg };
+    this._broadcast(this.config);
   }
 
   _broadcast(data) {
@@ -88,6 +87,7 @@ class Logger extends EventEmitter {
       logs: this.entries.slice(-100),
       status: this.whatsappStatus,
       qr: this.qrDataUrl,
+      config: this.config,
     })}\n\n`);
 
     this.sseClients.add(res);
