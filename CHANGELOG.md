@@ -3,6 +3,16 @@
 All notable changes to WhatSMS are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.5] - 2026-11-03
+
+### Fixed
+
+- The GUI **Test SMS** message field is now a multi-line textarea. It was a
+  single-line input, so pasting a multi-line message silently replaced the
+  newlines with spaces before the message was queued.
+- The outbox now renders message bodies with `pre-wrap`, so stored line breaks
+  are visible in the GUI.
+
 ## [1.1.4] - 2026-11-03
 
 ### Changed
@@ -88,6 +98,7 @@ All notable changes to WhatSMS are documented here. This project follows
 - SQLite persistence across restarts.
 - Docker image published to `ghcr.io/lancetm714/whatsms`.
 
+[1.1.5]: https://github.com/lancetm714/WhatSMS/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/lancetm714/WhatSMS/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/lancetm714/WhatSMS/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/lancetm714/WhatSMS/compare/v1.1.1...v1.1.2
