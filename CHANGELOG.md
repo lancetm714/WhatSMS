@@ -3,6 +3,15 @@
 All notable changes to WhatSMS are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.4] - 2026-11-03
+
+### Changed
+
+- Messages that must be divided now split at a natural boundary: a line or
+  paragraph first, then the end of a sentence, then a word. The sample
+  announcement now splits between the prayer list and the verse instead of
+  cutting the verse mid-sentence.
+
 ## [1.1.3] - 2026-11-03
 
 ### Added
@@ -79,6 +88,7 @@ All notable changes to WhatSMS are documented here. This project follows
 - SQLite persistence across restarts.
 - Docker image published to `ghcr.io/lancetm714/whatsms`.
 
+[1.1.4]: https://github.com/lancetm714/WhatSMS/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/lancetm714/WhatSMS/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/lancetm714/WhatSMS/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/lancetm714/WhatSMS/compare/v1.1.0...v1.1.1
