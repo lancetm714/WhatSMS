@@ -3,6 +3,16 @@
 All notable changes to WhatSMS are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.6] - 2026-11-03
+
+### Changed
+
+- `SMS_MAX_PARTS` now defaults to `0` (no cap), so long messages go out as one
+  concatenated SMS. The previous 3-part cap was a workaround for the single-line
+  GUI test input, not a delivery limit; `2` or `3` remain available for carriers
+  that mishandle very long messages.
+- The GUI Config panel shows the active max-parts setting (`No cap` or a number).
+
 ## [1.1.5] - 2026-11-03
 
 ### Fixed
@@ -98,6 +108,7 @@ All notable changes to WhatSMS are documented here. This project follows
 - SQLite persistence across restarts.
 - Docker image published to `ghcr.io/lancetm714/whatsms`.
 
+[1.1.6]: https://github.com/lancetm714/WhatSMS/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/lancetm714/WhatSMS/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/lancetm714/WhatSMS/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/lancetm714/WhatSMS/compare/v1.1.2...v1.1.3
