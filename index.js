@@ -16,6 +16,7 @@ const config = require('./config');
 const db = require('./db');
 const { sendSms, getSmsBatch } = require('./textbee');
 const { normalizePhone, isValidPhone } = require('./phone');
+const { buildSmsParts } = require('./sms');
 const log = require('./logger');
 
 function cleanupStaleLocks() {
@@ -44,30 +45,6 @@ function isInvalidNumber(err) {
     /valid mobile number/.test(s) ||
     /valid 10[- ]?digit/.test(s) ||
     /cannot route/.test(s);
-}
-
-function normalizeSmsText(text) {
-  return String(text)
-    .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
-    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
-    .replace(/[\u2013\u2014\u2015]/g, '-')
-    .replace(/\u2026/g, '...')
-    .replace(/\u00A0/g, ' ');
-}
-
-function splitSmsBody(text, max) {
-  const out = normalizeSmsText(text);
-  if (!max || max <= 0 || out.length <= max) return [out];
-  const parts = [];
-  let rest = out;
-  while (rest.length > max) {
-    let cut = rest.lastIndexOf(' ', max);
-    if (cut < Math.floor(max / 2)) cut = max;
-    parts.push(rest.slice(0, cut).trim());
-    rest = rest.slice(cut).trim();
-  }
-  if (rest.length) parts.push(rest);
-  return parts;
 }
 
 function nowPlus(ms) {
@@ -451,7 +428,11 @@ async function main() {
       groupContext = senderName ? `(${chatName}) ${senderName}: ` : `(${chatName}) `;
     }
 
-    const smsParts = splitSmsBody(groupContext + buildSmsBody(body, mediaType), config.sms.maxLength);
+    const smsParts = buildSmsParts(
+      groupContext + buildSmsBody(body, mediaType),
+      config.sms.splitMode,
+      config.sms.maxLength
+    );
     for (const dest of destinations) {
       const target = normalizePhone(dest);
       if (!isValidPhone(target)) {
@@ -653,7 +634,7 @@ async function main() {
     if (!isValidPhone(to)) return res.status(400).json({ error: 'invalid phone number - use a 10-digit US number' });
     if (!message) return res.status(400).json({ error: 'message required' });
     if (!smsConfigured()) return res.status(400).json({ error: 'no SMS provider configured' });
-    const parts = splitSmsBody(message, config.sms.maxLength);
+    const parts = buildSmsParts(message, config.sms.splitMode, config.sms.maxLength);
     const conv = db.getConversation('__test__');
     for (const part of parts) db.enqueue(conv.id, to, part);
     log.info('system', `Test SMS queued: To ${to} | ${parts.length} part(s) | ${message.slice(0, 60)}`);

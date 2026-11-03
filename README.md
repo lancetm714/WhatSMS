@@ -63,7 +63,8 @@ docker compose up -d
 | `SMS_RETRY_MAX_MS` | Max retry delay cap (default: `1800000`, 30 min) |
 | `SMS_SEND_DELAY_MS` | Minimum gap between SMS sends (default: `10000`; set `0` to disable) |
 | `SMS_COOLDOWN_MS` | Pause all sends this long after a device/carrier send-limit error (default: `300000`, 5 min) |
-| `SMS_MAX_LENGTH` | Max characters per SMS; longer messages are split into multiple SMS (default: `306`; `0` = no split) |
+| `SMS_SPLIT_MODE` | `multipart` (default): one request, Textbee/Android concatenates the parts so it arrives as one message. `separate`: split into standalone SMS (old behaviour) |
+| `SMS_MAX_LENGTH` | Used only by `SMS_SPLIT_MODE=separate`: characters per outgoing SMS (default: `306` = 2 parts, `459` = 3 parts, `0` = no split) |
 | `SMS_WORKER_INTERVAL_MS` | Outbox worker sweep interval (default: `5000`) |
 | `SMS_POLL_INTERVAL_MS` | Delivery-status re-poll interval (default: `15000`) |
 | `SMS_DELIVERY_FIRST_CHECK_MS` | Delay before first delivery check (default: `3000`) |
@@ -78,6 +79,23 @@ accepts a message it returns a `smsBatchId`, which the worker polls until the
 message reaches `sent`/`delivered` (or `failed`, in which case it is retried).
 Pending and failed messages are visible in the GUI and can be manually resent
 or discarded.
+
+### Long messages
+
+A single SMS PDU holds 160 GSM-7 characters (70 for Unicode/emoji), and 153
+characters per part when the message is concatenated. So a long message cannot
+fit in one PDU — but it does not have to become several separate texts either.
+
+With `SMS_SPLIT_MODE=multipart` (the default) WhatSMS sends the whole body in one
+request. The Textbee Android app calls `SmsManager.divideMessage()` and
+`sendMultipartTextMessage()`, so the carrier delivers it as a concatenated
+multipart SMS and the recipient's phone shows one message. 306 characters is
+two parts, 459 is three, and so on.
+
+Set `SMS_SPLIT_MODE=separate` to restore the old behaviour where each chunk is a
+standalone SMS sent as its own request (use `SMS_MAX_LENGTH` to choose the chunk
+size). Splitting also avoids cutting emoji in half, which is what produces a
+stray `¿` at the start of a part.
 
 ### "Error Invalid Number" replies
 
