@@ -7,6 +7,8 @@
 
 function normalizeSmsText(text) {
   return String(text)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u2028\u2029\u0085]/g, '\n')
     .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
     .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
     .replace(/[\u2013\u2014\u2015]/g, '-')
@@ -72,14 +74,29 @@ function estimateSegments(text) {
   };
 }
 
+// Some carriers/handsets mishandle very long concatenated SMS (5+ parts) and
+// flatten line breaks while reassembling. Keep each outgoing message within a
+// small number of parts and split the text into more messages beyond that.
+function splitByMaxParts(text, maxParts) {
+  const normalized = normalizeSmsText(text);
+  if (!maxParts || maxParts <= 0) return [normalized];
+
+  const info = estimateSegments(normalized);
+  if (info.parts <= maxParts) return [normalized];
+
+  const perMessage = info.encoding === 'GSM-7' ? maxParts * 153 : maxParts * 67;
+  return splitSmsBody(normalized, perMessage);
+}
+
 // multipart: one request; Textbee/Android divide it into concatenated parts, so
 //            the recipient sees a single message and the phone does not fail.
+//            Capped at SMS_MAX_PARTS so long texts split into a few messages.
 // separate:  legacy behaviour; each chunk is its own SMS and its own request.
-function buildSmsParts(text, mode = 'multipart', maxLength = 306) {
+function buildSmsParts(text, mode = 'multipart', maxLength = 306, maxParts = 3) {
   const normalized = normalizeSmsText(text);
   if (!normalized) return [];
   if (mode === 'separate') return splitSmsBody(normalized, maxLength);
-  return [normalized];
+  return splitByMaxParts(normalized, maxParts);
 }
 
 module.exports = { normalizeSmsText, splitSmsBody, buildSmsParts, estimateSegments };

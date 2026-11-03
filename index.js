@@ -458,7 +458,8 @@ async function main() {
     const smsParts = buildSmsParts(
       groupContext + buildSmsBody(body, mediaType),
       config.sms.splitMode,
-      config.sms.maxLength
+      config.sms.maxLength,
+      config.sms.maxParts
     );
     for (const dest of destinations) {
       const target = normalizePhone(dest);
@@ -669,7 +670,7 @@ async function main() {
     if (!isValidPhone(to)) return res.status(400).json({ error: 'invalid phone number - use a 10-digit US number' });
     if (!message) return res.status(400).json({ error: 'message required' });
     if (!smsEnabled()) return res.status(400).json({ error: 'no SMS provider configured' });
-    const parts = buildSmsParts(message, config.sms.splitMode, config.sms.maxLength);
+    const parts = buildSmsParts(message, config.sms.splitMode, config.sms.maxLength, config.sms.maxParts);
     const conv = db.getConversation('__test__');
     for (const part of parts) db.enqueue(conv.id, to, part);
     log.info('system', `Test SMS queued: To ${to} | ${parts.length} part(s) | ${message.slice(0, 60)}`);
@@ -681,9 +682,10 @@ async function main() {
     const message = String(req.body?.message || '');
     if (!message.trim()) return res.status(400).json({ error: 'message required' });
     const info = estimateSegments(message);
-    const parts = buildSmsParts(message, config.sms.splitMode, config.sms.maxLength);
+    const parts = buildSmsParts(message, config.sms.splitMode, config.sms.maxLength, config.sms.maxParts);
     res.json({
       mode: config.sms.splitMode,
+      maxParts: config.sms.maxParts,
       dryRun: config.sms.dryRun,
       encoding: info.encoding,
       characters: info.characters,

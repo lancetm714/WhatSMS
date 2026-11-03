@@ -71,6 +71,7 @@ Images are published to `ghcr.io/lancetm714/whatsms` as `:latest`, `:1.1`,
 | `SMS_COOLDOWN_MS` | Pause all sends this long after a device/carrier send-limit error (default: `300000`, 5 min) |
 | `SMS_DRY_RUN` | `true` runs the full queue/worker path but never calls textbee — nothing is texted (default: `false`) |
 | `SMS_SPLIT_MODE` | `multipart` (default): one request, Textbee/Android concatenates the parts so it arrives as one message. `separate`: split into standalone SMS (old behaviour) |
+| `SMS_MAX_PARTS` | Max concatenated parts per message in `multipart` mode (default: `3`; longer text becomes additional messages; `0` = no cap) |
 | `SMS_MAX_LENGTH` | Used only by `SMS_SPLIT_MODE=separate`: characters per outgoing SMS (default: `306` = 2 parts, `459` = 3 parts, `0` = no split) |
 | `SMS_WORKER_INTERVAL_MS` | Outbox worker sweep interval (default: `5000`) |
 | `SMS_POLL_INTERVAL_MS` | Delivery-status re-poll interval (default: `15000`) |
@@ -115,6 +116,13 @@ request. The Textbee Android app calls `SmsManager.divideMessage()` and
 `sendMultipartTextMessage()`, so the carrier delivers it as a concatenated
 multipart SMS and the recipient's phone shows one message. 306 characters is
 two parts, 459 is three, and so on.
+
+Very long concatenated messages (5+ parts) are handled badly by some carriers
+and handsets — line breaks can come through as spaces. `SMS_MAX_PARTS` (default
+`3`) keeps each message within the safe range and splits anything longer into
+additional messages. For example, a 654-character message is 5 parts, so it goes
+out as two messages: one of 3 parts and one of 2. Set `SMS_MAX_PARTS=0` to allow
+one arbitrarily long message.
 
 Set `SMS_SPLIT_MODE=separate` to restore the old behaviour where each chunk is a
 standalone SMS sent as its own request (use `SMS_MAX_LENGTH` to choose the chunk

@@ -8,6 +8,24 @@ test('normalizes smart punctuation to GSM-7 friendly characters', () => {
   assert.equal(normalizeSmsText('“Hello” — it’s fine…'), '"Hello" - it\'s fine...');
 });
 
+test('normalizes CRLF and Unicode line separators to LF', () => {
+  assert.equal(normalizeSmsText('a\r\nb\rc\u2028d\u2029e'), 'a\nb\nc\nd\ne');
+});
+
+test('multipart mode caps a message at SMS_MAX_PARTS', () => {
+  const text = 'line of text\n'.repeat(60).trim(); // ~780 chars, 6 segments
+  assert.ok(estimateSegments(text).parts > 3);
+  const parts = buildSmsParts(text, 'multipart', 306, 3);
+  assert.ok(parts.length >= 2);
+  for (const part of parts) assert.ok(estimateSegments(part).parts <= 3, part.length);
+  assert.equal(parts.join('').replace(/\s+/g, ''), text.replace(/\s+/g, ''));
+});
+
+test('maxParts 0 disables the cap', () => {
+  const parts = buildSmsParts('x'.repeat(1000), 'multipart', 306, 0);
+  assert.equal(parts.length, 1);
+});
+
 test('multipart mode sends the whole message in one request', () => {
   const text = 'word '.repeat(70).trim(); // 349 chars
   const parts = buildSmsParts(text, 'multipart', 306);
