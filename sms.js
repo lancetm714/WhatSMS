@@ -38,6 +38,40 @@ function splitSmsBody(text, max) {
   return parts;
 }
 
+// Characters representable in GSM-7. Extension characters count as two units.
+const GSM7_BASIC = new Set(
+  '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡' +
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà'
+);
+const GSM7_EXT = new Set('^{}\\[~]|€');
+
+// Work out how many network segments a message needs. Useful for previews and
+// for logging what a dry run would have sent.
+function estimateSegments(text) {
+  const value = String(text);
+  let gsm7 = true;
+  let gsm7Length = 0;
+  for (const ch of value) {
+    if (GSM7_BASIC.has(ch)) gsm7Length += 1;
+    else if (GSM7_EXT.has(ch)) gsm7Length += 2;
+    else { gsm7 = false; break; }
+  }
+
+  if (gsm7) {
+    return {
+      encoding: 'GSM-7',
+      characters: gsm7Length,
+      parts: gsm7Length <= 160 ? 1 : Math.ceil(gsm7Length / 153),
+    };
+  }
+
+  return {
+    encoding: 'UCS-2',
+    characters: value.length,
+    parts: value.length <= 70 ? 1 : Math.ceil(value.length / 67),
+  };
+}
+
 // multipart: one request; Textbee/Android divide it into concatenated parts, so
 //            the recipient sees a single message and the phone does not fail.
 // separate:  legacy behaviour; each chunk is its own SMS and its own request.
@@ -48,4 +82,4 @@ function buildSmsParts(text, mode = 'multipart', maxLength = 306) {
   return [normalized];
 }
 
-module.exports = { normalizeSmsText, splitSmsBody, buildSmsParts };
+module.exports = { normalizeSmsText, splitSmsBody, buildSmsParts, estimateSegments };

@@ -38,6 +38,7 @@ module.exports = {
     cooldownMs: parseInt(process.env.SMS_COOLDOWN_MS || '300000', 10),
     maxLength: parseInt(process.env.SMS_MAX_LENGTH !== undefined ? process.env.SMS_MAX_LENGTH : '306', 10),
     splitMode: String(process.env.SMS_SPLIT_MODE || 'multipart').toLowerCase() === 'separate' ? 'separate' : 'multipart',
+    dryRun: /^(1|true|yes|on)$/i.test(String(process.env.SMS_DRY_RUN || '')),
     workerIntervalMs: parseInt(process.env.SMS_WORKER_INTERVAL_MS || '5000', 10),
     pollIntervalMs: parseInt(process.env.SMS_POLL_INTERVAL_MS || '15000', 10),
     deliveryFirstCheckMs: parseInt(process.env.SMS_DELIVERY_FIRST_CHECK_MS || '3000', 10),

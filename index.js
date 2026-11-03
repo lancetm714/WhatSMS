@@ -16,7 +16,7 @@ const config = require('./config');
 const db = require('./db');
 const { sendSms, getSmsBatch } = require('./textbee');
 const { normalizePhone, isValidPhone } = require('./phone');
-const { buildSmsParts } = require('./sms');
+const { buildSmsParts, estimateSegments } = require('./sms');
 const log = require('./logger');
 
 function cleanupStaleLocks() {
@@ -35,6 +35,12 @@ function cleanupStaleLocks() {
 
 function smsConfigured() {
   return !!(config.textbee.apiKey && config.textbee.deviceId);
+}
+
+// Dry run still uses the outbox/worker so the whole path can be exercised, but
+// nothing is ever handed to textbee.
+function smsEnabled() {
+  return smsConfigured() || config.sms.dryRun;
 }
 
 function isInvalidNumber(err) {
@@ -124,6 +130,13 @@ async function attemptSend(row) {
 
   // Keep the stored destination in sync with the number actually dialed.
   if (target !== row.destination) db.setOutboxDestination(row.id, target);
+
+  if (config.sms.dryRun) {
+    const info = estimateSegments(row.body);
+    log.info('sms-out', `DRY RUN (not sent): To ${target} | ${info.encoding} ${info.characters} chars, ${info.parts} segment(s)`);
+    db.markOutboxSent(row.id, 'dry-run');
+    return;
+  }
 
   await paceSend();
   const result = await sendSms({
@@ -256,8 +269,10 @@ async function main() {
 
   cleanupStaleLocks();
 
-  if (smsConfigured()) {
-    log.info('system', 'SMS provider: textbee.dev');
+  if (smsEnabled()) {
+    log.info('system', config.sms.dryRun
+      ? 'SMS provider: DRY RUN (nothing will be sent)'
+      : 'SMS provider: textbee.dev');
     startOutboxWorker();
   } else {
     log.info('system', 'SMS provider: offline (set TEXBEE_API_KEY and TEXBEE_DEVICE_ID in environment)');
@@ -439,7 +454,7 @@ async function main() {
         log.error('sms-out', `Skipping invalid destination: ${dest}`);
         continue;
       }
-      if (smsConfigured()) {
+      if (smsEnabled()) {
         for (const part of smsParts) {
           db.enqueue(conv.id, target, part);
           log.info('sms-out', `Queued (${smsParts.length} part${smsParts.length > 1 ? 's' : ''}): To ${target} | ${part.slice(0, 80)}`);
@@ -633,12 +648,29 @@ async function main() {
     if (!to) return res.status(400).json({ error: 'number required' });
     if (!isValidPhone(to)) return res.status(400).json({ error: 'invalid phone number - use a 10-digit US number' });
     if (!message) return res.status(400).json({ error: 'message required' });
-    if (!smsConfigured()) return res.status(400).json({ error: 'no SMS provider configured' });
+    if (!smsEnabled()) return res.status(400).json({ error: 'no SMS provider configured' });
     const parts = buildSmsParts(message, config.sms.splitMode, config.sms.maxLength);
     const conv = db.getConversation('__test__');
     for (const part of parts) db.enqueue(conv.id, to, part);
     log.info('system', `Test SMS queued: To ${to} | ${parts.length} part(s) | ${message.slice(0, 60)}`);
     res.json({ success: true, parts: parts.length });
+  });
+
+  // Preview what would be sent without queueing or dialing anything.
+  app.post('/api/preview', (req, res) => {
+    const message = String(req.body?.message || '');
+    if (!message.trim()) return res.status(400).json({ error: 'message required' });
+    const info = estimateSegments(message);
+    const parts = buildSmsParts(message, config.sms.splitMode, config.sms.maxLength);
+    res.json({
+      mode: config.sms.splitMode,
+      dryRun: config.sms.dryRun,
+      encoding: info.encoding,
+      characters: info.characters,
+      segments: info.parts,
+      messages: parts.length,
+      parts: parts.map((body, index) => ({ index: index + 1, characters: body.length, body })),
+    });
   });
 
   app.get('/api/logs', log.sseHandler.bind(log));
@@ -858,6 +890,9 @@ const GUI_HTML = `<!DOCTYPE html>
         <input type="text" id="test-message" placeholder="Test message" />
         <button id="test-send-btn">Send</button>
       </div>
+      <div class="dest-add-row" style="margin-top:6px">
+        <button id="test-preview-btn">Preview (no send)</button>
+      </div>
       <div id="test-result" class="dest-empty" style="margin-top:6px"></div>
     </section>
   </div>
@@ -885,6 +920,7 @@ const GUI_HTML = `<!DOCTYPE html>
   const testNumber = document.getElementById('test-number');
   const testMessage = document.getElementById('test-message');
   const testSendBtn = document.getElementById('test-send-btn');
+  const testPreviewBtn = document.getElementById('test-preview-btn');
   const testResult = document.getElementById('test-result');
 
   const statusMap = {
@@ -1073,6 +1109,38 @@ const GUI_HTML = `<!DOCTYPE html>
       });
   }
   testSendBtn.addEventListener('click', sendTest);
+
+  function previewTest() {
+    const message = testMessage.value;
+    if (!message.trim()) {
+      testResult.textContent = 'Enter a message';
+      return;
+    }
+    testPreviewBtn.disabled = true;
+    fetch('/api/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message }),
+    })
+      .then(r => r.json())
+      .then(data => {
+        testPreviewBtn.disabled = false;
+        if (data.error) {
+          testResult.textContent = data.error;
+          return;
+        }
+        const count = data.mode === 'separate'
+          ? data.messages + ' separate message(s)'
+          : data.messages + ' message, ' + data.segments + ' segment(s)';
+        testResult.textContent = data.mode + ': ' + count + ' | ' + data.encoding + ', ' + data.characters + ' chars';
+      })
+      .catch(err => {
+        testPreviewBtn.disabled = false;
+        testResult.textContent = 'Error: ' + err.message;
+      });
+  }
+  testPreviewBtn.addEventListener('click', previewTest);
+
   testMessage.addEventListener('keydown', function(e) { if (e.key === 'Enter') sendTest(); });
   testNumber.addEventListener('keydown', function(e) { if (e.key === 'Enter') testMessage.focus(); });
 

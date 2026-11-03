@@ -63,6 +63,7 @@ docker compose up -d
 | `SMS_RETRY_MAX_MS` | Max retry delay cap (default: `1800000`, 30 min) |
 | `SMS_SEND_DELAY_MS` | Minimum gap between SMS sends (default: `10000`; set `0` to disable) |
 | `SMS_COOLDOWN_MS` | Pause all sends this long after a device/carrier send-limit error (default: `300000`, 5 min) |
+| `SMS_DRY_RUN` | `true` runs the full queue/worker path but never calls textbee — nothing is texted (default: `false`) |
 | `SMS_SPLIT_MODE` | `multipart` (default): one request, Textbee/Android concatenates the parts so it arrives as one message. `separate`: split into standalone SMS (old behaviour) |
 | `SMS_MAX_LENGTH` | Used only by `SMS_SPLIT_MODE=separate`: characters per outgoing SMS (default: `306` = 2 parts, `459` = 3 parts, `0` = no split) |
 | `SMS_WORKER_INTERVAL_MS` | Outbox worker sweep interval (default: `5000`) |
@@ -79,6 +80,23 @@ accepts a message it returns a `smsBatchId`, which the worker polls until the
 message reaches `sent`/`delivered` (or `failed`, in which case it is retried).
 Pending and failed messages are visible in the GUI and can be manually resent
 or discarded.
+
+### Testing without texting anyone
+
+Three levels, from safest to most realistic:
+
+1. **Unit tests** — `npm test` exercises normalization, multipart/separate
+   splitting, emoji safety and segment counts. Nothing leaves the machine.
+2. **Preview** — click **Preview (no send)** in the GUI, or call
+   `POST /api/preview` with `{"message":"..."}`. It returns the detected
+   encoding, character count, segment count, and how many messages/parts each
+   mode would produce. Nothing is queued.
+3. **Dry run** — set `SMS_DRY_RUN=true`. Messages go through the real WhatsApp
+   listener and outbox worker, and the log shows what would be sent, but the
+   textbee API is never called. Remove it to go live.
+
+The GUI **Send** button only queues the one number you type into the Test SMS
+box; it never uses the destination list, so it is safe for a one-off real test.
 
 ### Long messages
 

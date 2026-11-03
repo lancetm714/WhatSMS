@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeSmsText, splitSmsBody, buildSmsParts } = require('../sms');
+const { normalizeSmsText, splitSmsBody, buildSmsParts, estimateSegments } = require('../sms');
 
 const hasLoneSurrogate = (s) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
 
@@ -38,4 +38,19 @@ test('splitting never cuts a surrogate pair in half', () => {
 
 test('empty input produces no parts', () => {
   assert.deepEqual(buildSmsParts('', 'multipart', 306), []);
+});
+
+test('estimates GSM-7 segment counts', () => {
+  assert.deepEqual(estimateSegments('hello'), { encoding: 'GSM-7', characters: 5, parts: 1 });
+  assert.equal(estimateSegments('a'.repeat(160)).parts, 1);
+  assert.equal(estimateSegments('a'.repeat(161)).parts, 2);
+  assert.equal(estimateSegments('a'.repeat(306)).parts, 2);
+  assert.equal(estimateSegments('a'.repeat(307)).parts, 3);
+});
+
+test('estimates UCS-2 segment counts for emoji/unicode', () => {
+  assert.equal(estimateSegments('😀').encoding, 'UCS-2');
+  assert.equal(estimateSegments('😀').characters, 2);
+  assert.equal(estimateSegments('😀'.repeat(35)).parts, 1);
+  assert.equal(estimateSegments('😀'.repeat(36)).parts, 2);
 });
