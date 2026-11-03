@@ -3,6 +3,17 @@
 All notable changes to WhatSMS are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-11-03
+
+### Fixed
+
+- The GUI Config panel now shows the active provider and destination instead of
+  staying at `-`. Config is cached for new SSE clients, included in the init
+  event, and exposed via `GET /api/config`; it refreshes when WhatsApp connects
+  or a destination is added/removed.
+- Deleting a destination from the GUI normalizes the number first, so formatted
+  values such as `+1 (717) 349-2292` remove the stored entry correctly.
+
 ## [1.1.0] - 2026-11-03
 
 ### Added
@@ -49,5 +60,6 @@ All notable changes to WhatSMS are documented here. This project follows
 - SQLite persistence across restarts.
 - Docker image published to `ghcr.io/lancetm714/whatsms`.
 
+[1.1.1]: https://github.com/lancetm714/WhatSMS/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/lancetm714/WhatSMS/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/lancetm714/WhatSMS/releases/tag/v1.0.0
