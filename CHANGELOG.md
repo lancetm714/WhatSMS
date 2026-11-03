@@ -3,6 +3,14 @@
 All notable changes to WhatSMS are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.3] - 2026-11-03
+
+### Added
+
+- The GUI Config panel now shows the running WhatSMS version, read from
+  `package.json`. The version is also returned by `/api/config` and
+  `/api/status`, and logged at startup.
+
 ## [1.1.2] - 2026-11-03
 
 ### Fixed
@@ -71,6 +79,7 @@ All notable changes to WhatSMS are documented here. This project follows
 - SQLite persistence across restarts.
 - Docker image published to `ghcr.io/lancetm714/whatsms`.
 
+[1.1.3]: https://github.com/lancetm714/WhatSMS/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/lancetm714/WhatSMS/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/lancetm714/WhatSMS/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/lancetm714/WhatSMS/compare/v1.0.0...v1.1.0
