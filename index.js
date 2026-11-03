@@ -15,6 +15,7 @@ const { execSync } = require('child_process');
 const config = require('./config');
 const db = require('./db');
 const { sendSms, getSmsBatch } = require('./textbee');
+const { normalizePhone, isValidPhone } = require('./phone');
 const log = require('./logger');
 
 function cleanupStaleLocks() {
@@ -33,18 +34,6 @@ function cleanupStaleLocks() {
 
 function smsConfigured() {
   return !!(config.textbee.apiKey && config.textbee.deviceId);
-}
-
-function normalizePhone(raw) {
-  if (typeof raw !== 'string') return raw;
-  let n = raw.trim().replace(/[\s\-().]/g, '');
-  const cc = String(config.sms.countryCode || '').replace(/[^0-9]/g, '');
-  if (!cc) return n;
-  n = n.replace(/^\+/, '');
-  if (n.length > 10 && n.startsWith(cc)) {
-    n = n.slice(cc.length);
-  }
-  return n;
 }
 
 function isInvalidNumber(err) {
@@ -148,6 +137,17 @@ function handleRetry(row, error) {
 
 async function attemptSend(row) {
   const target = normalizePhone(row.destination);
+
+  if (!isValidPhone(target)) {
+    db.clearOutboxBatch(row.id);
+    db.markOutboxFailed(row.id, `Invalid destination number: ${row.destination}`);
+    log.error('sms-out', `Not sending — invalid destination: ${row.destination}`);
+    return;
+  }
+
+  // Keep the stored destination in sync with the number actually dialed.
+  if (target !== row.destination) db.setOutboxDestination(row.id, target);
+
   await paceSend();
   const result = await sendSms({
     to: target,
@@ -213,11 +213,12 @@ async function checkDelivery(row) {
     log.info('sms-out', `Delivered: To ${row.destination}`);
   } else if (delivery === 'failed') {
     const err = result.messages?.[0]?.errorMessage || result.messages?.[0]?.errorCode || result.batch?.error || 'Delivery failed';
-    const normalized = normalizePhone(row.destination);
     if (isRateLimitError(err)) {
       db.clearOutboxBatch(row.id);
       deferForCooldown(row, err);
-    } else if (isInvalidNumber(err) && normalized === row.destination) {
+    } else if (isInvalidNumber(err)) {
+      // The destination is already in canonical form by the time we get here
+      // (see attemptSend), so "invalid number" is never worth retrying.
       db.clearOutboxBatch(row.id);
       db.markOutboxFailed(row.id, err);
       log.error('sms-out', `Permanent failure (no retry): To ${row.destination} | ${err}`);
@@ -268,6 +269,13 @@ function startOutboxWorker() {
 
 async function main() {
   await db.init();
+
+  // Self-heal destinations saved before strict normalization (e.g. 17173492292 -> 7173492292).
+  const rewritten = db.rewriteDestinations((phone) => {
+    const normalized = normalizePhone(phone);
+    return isValidPhone(normalized) ? normalized : null;
+  });
+  if (rewritten) log.info('system', `Normalized ${rewritten} destination number(s)`);
 
   cleanupStaleLocks();
 
@@ -446,6 +454,10 @@ async function main() {
     const smsParts = splitSmsBody(groupContext + buildSmsBody(body, mediaType), config.sms.maxLength);
     for (const dest of destinations) {
       const target = normalizePhone(dest);
+      if (!isValidPhone(target)) {
+        log.error('sms-out', `Skipping invalid destination: ${dest}`);
+        continue;
+      }
       if (smsConfigured()) {
         for (const part of smsParts) {
           db.enqueue(conv.id, target, part);
@@ -488,6 +500,10 @@ async function main() {
             return;
           }
           const normalized = normalizePhone(phone);
+          if (!isValidPhone(normalized)) {
+            await client.sendMessage(from, `\u2717 Invalid phone number: ${phone}\nUse a 10-digit US number, e.g. 7175550123.`);
+            return;
+          }
           db.addDestination(number, normalized);
           await client.sendMessage(from, `\u2713 Added destination: ${normalized}`);
           log.info('system', `Destination added: ${normalized}`);
@@ -499,9 +515,10 @@ async function main() {
             await client.sendMessage(from, 'Usage: !dest remove +1234567890');
             return;
           }
-          db.removeDestination(number, phone);
-          await client.sendMessage(from, `\u2713 Removed destination: ${phone}`);
-          log.info('system', `Destination removed: ${phone}`);
+          const normalized = normalizePhone(phone);
+          db.removeDestination(number, normalized);
+          await client.sendMessage(from, `\u2713 Removed destination: ${normalized || phone}`);
+          log.info('system', `Destination removed: ${normalized || phone}`);
           return;
         }
 
@@ -594,6 +611,9 @@ async function main() {
     const { phone } = req.body;
     if (!phone) return res.status(400).json({ error: 'phone required' });
     const normalized = normalizePhone(String(phone));
+    if (!isValidPhone(normalized)) {
+      return res.status(400).json({ error: `Invalid phone number: ${phone}. Use a 10-digit US number, e.g. 7175550123.` });
+    }
     db.addGlobalDestination(normalized);
     log.info('system', `Destination added via GUI: ${normalized}`);
     res.json({ success: true, destinations: db.getGlobalDestinations() });
@@ -630,6 +650,7 @@ async function main() {
     const to = normalizePhone(String(req.body?.to || '').trim());
     const message = String(req.body?.message || '').trim();
     if (!to) return res.status(400).json({ error: 'number required' });
+    if (!isValidPhone(to)) return res.status(400).json({ error: 'invalid phone number - use a 10-digit US number' });
     if (!message) return res.status(400).json({ error: 'message required' });
     if (!smsConfigured()) return res.status(400).json({ error: 'no SMS provider configured' });
     const parts = splitSmsBody(message, config.sms.maxLength);

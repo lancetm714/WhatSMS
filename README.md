@@ -67,7 +67,7 @@ docker compose up -d
 | `SMS_WORKER_INTERVAL_MS` | Outbox worker sweep interval (default: `5000`) |
 | `SMS_POLL_INTERVAL_MS` | Delivery-status re-poll interval (default: `15000`) |
 | `SMS_DELIVERY_FIRST_CHECK_MS` | Delay before first delivery check (default: `3000`) |
-| `SMS_COUNTRY_CODE` | Leading country code to strip before sending, e.g. `1` turns `+17173010189` into `7173010189` (default: `1`; set empty to disable) |
+| `SMS_COUNTRY_CODE` | Country code to strip before sending, e.g. `1` turns `+17173010189` into `7173010189` (default: `1`; set empty to disable normalization and validation) |
 
 ## How delivery works
 
@@ -78,3 +78,17 @@ accepts a message it returns a `smsBatchId`, which the worker polls until the
 message reaches `sent`/`delivered` (or `failed`, in which case it is retried).
 Pending and failed messages are visible in the GUI and can be manually resent
 or discarded.
+
+### "Error Invalid Number" replies
+
+Those texts come from the carrier, not from textbee. They arrive on the gateway
+phone when the number handed to the phone is not a valid 10-digit national
+number (most often an 11-digit `1XXXXXXXXXX` value). With `SMS_COUNTRY_CODE=1`,
+WhatSMS normalizes every destination to 10 digits and rejects anything that is
+not a valid NANP number (bad area code/exchange, N11 codes, wrong length) before
+it is queued or dialed. Look for `Invalid destination` in the logs; nothing is
+sent to a number that fails validation.
+
+If a number is valid 10-digit but the carrier still rejects it, the number is
+likely a landline or VoIP line that cannot receive SMS. Test it by sending a
+plain text from the gateway phone itself.

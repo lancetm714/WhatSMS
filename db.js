@@ -141,6 +141,24 @@ function addDestination(whatsappNumber, phone) {
   persist();
 }
 
+// Rewrite stored destination numbers in place, merging duplicates.
+function rewriteDestinations(mapper) {
+  let changed = 0;
+  const rows = queryAll('SELECT id, conversation_id, phone FROM destinations');
+  for (const row of rows) {
+    const next = mapper(row.phone);
+    if (!next || next === row.phone) continue;
+    execute(
+      'INSERT OR IGNORE INTO destinations (conversation_id, phone) VALUES (?, ?)',
+      [row.conversation_id, next]
+    );
+    execute('DELETE FROM destinations WHERE id = ?', [row.id]);
+    changed++;
+  }
+  if (changed) persist();
+  return changed;
+}
+
 function removeDestination(whatsappNumber, phone) {
   const conv = getConversation(whatsappNumber);
   execute(
@@ -175,6 +193,14 @@ function getPendingOutbox(nowIso, limit = 20) {
     [nowIso, limit]
   );
   return rows;
+}
+
+function setOutboxDestination(id, destination) {
+  execute(
+    'UPDATE outbox SET destination = ?, updated_at = datetime(\'now\') WHERE id = ?',
+    [destination, id]
+  );
+  persist();
 }
 
 function setOutboxBatch(id, smsBatchId) {
@@ -300,4 +326,4 @@ function removeGlobalDestination(phone) {
   removeDestination(GLOBAL_KEY, phone);
 }
 
-module.exports = { init, getConversation, getDestinations, addDestination, removeDestination, logMessage, getStats, close, getGlobalDestinations, addGlobalDestination, removeGlobalDestination, enqueue, getPendingOutbox, setOutboxBatch, clearOutboxBatch, scheduleOutbox, retryOutbox, markOutboxSent, markOutboxFailed, requeueOutbox, deleteOutbox, getOutbox };
+module.exports = { init, getConversation, getDestinations, addDestination, removeDestination, rewriteDestinations, logMessage, getStats, close, getGlobalDestinations, addGlobalDestination, removeGlobalDestination, enqueue, getPendingOutbox, setOutboxDestination, setOutboxBatch, clearOutboxBatch, scheduleOutbox, retryOutbox, markOutboxSent, markOutboxFailed, requeueOutbox, deleteOutbox, getOutbox };
