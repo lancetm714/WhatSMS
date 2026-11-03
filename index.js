@@ -908,7 +908,6 @@ const GUI_HTML = `<!DOCTYPE html>
       <h2>Config</h2>
       <div class="config-row"><span class="key">Version</span><span class="val" id="cfg-version">-</span></div>
       <div class="config-row"><span class="key">Provider</span><span class="val" id="cfg-provider">-</span></div>
-      <div class="config-row"><span class="key">Destination</span><span class="val" id="cfg-dest">-</span></div>
       <div class="config-row"><span class="key">Max parts</span><span class="val" id="cfg-max-parts">-</span></div>
     </section>
     <section>
@@ -943,7 +942,6 @@ const GUI_HTML = `<!DOCTYPE html>
   const statConvos = document.getElementById('stat-convos');
   const cfgVersion = document.getElementById('cfg-version');
   const cfgProvider = document.getElementById('cfg-provider');
-  const cfgDest = document.getElementById('cfg-dest');
   const cfgMaxParts = document.getElementById('cfg-max-parts');
   const destList = document.getElementById('dest-list');
   const destInput = document.getElementById('dest-input');
@@ -1016,12 +1014,6 @@ const GUI_HTML = `<!DOCTYPE html>
 
     const provider = cfg.provider || '';
     cfgProvider.textContent = provider || 'offline';
-
-    const destination = cfg.destination || '';
-    cfgDest.textContent = destination
-      ? (destination.length > 24 ? destination.slice(0, 21) + '...' : destination)
-      : 'Not set';
-    cfgDest.title = destination;
 
     if (provider) {
       providerLabel.textContent = provider;
