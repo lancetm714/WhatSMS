@@ -3,6 +3,19 @@
 All notable changes to WhatSMS are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-30
+
+### Added
+
+- **Segment-aware pacing.** A message with N SMS segments now waits
+  `SMS_SEND_DELAY_MS + (N - 1) × SMS_SEGMENT_DELAY_MS` before sending
+  (default 10 s + 2 s per extra segment).
+- **Automatic broadcast batching.** After `SMS_BATCH_SEGMENTS` segments
+  (default 20) have been sent, new sends pause for `SMS_BATCH_COOLDOWN_MS`
+  (default 10 minutes) and the remaining rows resume automatically, even across
+  restarts. `SMS_BATCH_SEGMENTS=0` disables batching.
+- The GUI Config panel shows the active batching setting.
+
 ## [1.1.8] - 2026-11-03
 
 ### Fixed
@@ -126,6 +139,7 @@ All notable changes to WhatSMS are documented here. This project follows
 - SQLite persistence across restarts.
 - Docker image published to `ghcr.io/lancetm714/whatsms`.
 
+[1.2.0]: https://github.com/lancetm714/WhatSMS/compare/v1.1.8...v1.2.0
 [1.1.8]: https://github.com/lancetm714/WhatSMS/compare/v1.1.7...v1.1.8
 [1.1.7]: https://github.com/lancetm714/WhatSMS/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/lancetm714/WhatSMS/compare/v1.1.5...v1.1.6
