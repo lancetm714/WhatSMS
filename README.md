@@ -73,6 +73,9 @@ Images are published to `ghcr.io/lancetm714/whatsms` as `:latest`, `:1.1`,
 | `SMS_SPLIT_MODE` | `multipart` (default): one request, Textbee/Android concatenates the parts so it arrives as one message. `separate`: split into standalone SMS (old behaviour) |
 | `SMS_MAX_PARTS` | Max concatenated parts per message in `multipart` mode (default: `0` = no cap, one long message; set `2` or `3` if a carrier mangles very long messages) |
 | `SMS_MAX_LENGTH` | Used only by `SMS_SPLIT_MODE=separate`: characters per outgoing SMS (default: `306` = 2 parts, `459` = 3 parts, `0` = no split) |
+| `SMS_SEGMENT_DELAY_MS` | Extra delay per additional SMS segment (default: `2000`; a 5-segment message waits `SMS_SEND_DELAY_MS + 4 × SMS_SEGMENT_DELAY_MS` before sending) |
+| `SMS_BATCH_SEGMENTS` | Pause after this many segments have been sent (default: `20`; `0` = never pause) |
+| `SMS_BATCH_COOLDOWN_MS` | Pause length after a batch (default: `600000`, 10 min) |
 | `SMS_WORKER_INTERVAL_MS` | Outbox worker sweep interval (default: `5000`) |
 | `SMS_POLL_INTERVAL_MS` | Delivery-status re-poll interval (default: `15000`) |
 | `SMS_DELIVERY_FIRST_CHECK_MS` | Delay before first delivery check (default: `3000`) |
@@ -128,6 +131,24 @@ Set `SMS_SPLIT_MODE=separate` to restore the old behaviour where each chunk is a
 standalone SMS sent as its own request (use `SMS_MAX_LENGTH` to choose the chunk
 size). Splitting also avoids cutting emoji in half, which is what produces a
 stray `¿` at the start of a part.
+
+### Broadcast pacing
+
+Carriers count SMS **segments**, not messages, and will silently drop or filter
+a large burst sent from a consumer SIM. Broadcasting a 755-character message to
+13 recipients is 65 segments. WhatSMS now paces that automatically:
+
+- Each send waits `SMS_SEND_DELAY_MS` (default 10 s), plus
+  `SMS_SEGMENT_DELAY_MS` for every segment beyond the first. A 5-segment message
+  waits 10 s + 4 × 2 s = 18 s before it goes out.
+- After `SMS_BATCH_SEGMENTS` segments (default 20), new sends pause for
+  `SMS_BATCH_COOLDOWN_MS` (default 10 min). Deferred messages stay in the outbox
+  and resume automatically after the cooldown, even across restarts.
+
+For the example above (13 × 5 = 65 segments) that becomes four batches of four
+recipients with a 10-minute pause between them, instead of one 2-minute burst.
+Set `SMS_BATCH_SEGMENTS=0` to disable batching, or tune the values to match your
+carrier's limits.
 
 ### "Error Invalid Number" replies
 

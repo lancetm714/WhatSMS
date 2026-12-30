@@ -53,6 +53,9 @@ function smsConfigSummary() {
     dryRun: config.sms.dryRun,
     splitMode: config.sms.splitMode,
     maxParts: config.sms.maxParts,
+    segmentDelayMs: config.sms.segmentDelayMs,
+    batchSegments: config.sms.batchSegments,
+    batchCooldownMs: config.sms.batchCooldownMs,
     hasDestination: destinations.length > 0 || !!config.defaultDestination,
     destination: destinations.length ? destinations.join(', ') : (config.defaultDestination || ''),
   };
@@ -94,16 +97,55 @@ function deferForCooldown(row, error) {
 }
 
 let lastSendAt = 0;
+let batchSentSegments = 0;
+let batchCooldownUntil = 0;
 
-async function paceSend() {
-  const delay = config.sms.sendDelayMs;
-  if (!delay) return;
-  const now = Date.now();
-  const wait = lastSendAt + delay - now;
+// Long messages are split into segments by the carrier; wait longer before
+// sending a multi-segment message so the network does not see a burst.
+async function paceSend(segments = 1) {
+  const base = Math.max(0, config.sms.sendDelayMs || 0);
+  const perSegment = Math.max(0, config.sms.segmentDelayMs || 0);
+  const delay = base + Math.max(0, segments - 1) * perSegment;
+  if (!delay) {
+    lastSendAt = Date.now();
+    return;
+  }
+  const wait = lastSendAt + delay - Date.now();
   if (wait > 0) {
     await new Promise((r) => setTimeout(r, wait));
   }
   lastSendAt = Date.now();
+}
+
+// After a batch has spent its segment budget, hold all new sends for a cooldown
+// period. The deferred row is rescheduled in SQLite so a restart does not lose it.
+function deferForBatchGate(row, segments) {
+  const now = Date.now();
+
+  if (batchCooldownUntil) {
+    if (now < batchCooldownUntil) {
+      db.scheduleOutbox(row.id, new Date(batchCooldownUntil).toISOString());
+      return true;
+    }
+    batchCooldownUntil = 0;
+    batchSentSegments = 0;
+  }
+
+  const cooldown = Math.max(0, config.sms.batchCooldownMs || 0);
+  // A quiet period longer than the cooldown starts a fresh batch.
+  if (batchSentSegments > 0 && cooldown && now - lastSendAt > cooldown) {
+    batchSentSegments = 0;
+  }
+
+  const max = config.sms.batchSegments || 0;
+  if (max > 0 && batchSentSegments > 0 && batchSentSegments + segments > max) {
+    batchCooldownUntil = now + cooldown;
+    batchSentSegments = 0;
+    db.scheduleOutbox(row.id, new Date(batchCooldownUntil).toISOString());
+    log.info('sms-out', `Batch limit (${max} segments) reached — pausing ${Math.round(cooldown / 1000)}s before the next send`);
+    return true;
+  }
+  return false;
 }
 
 function deriveDelivery(batch, messages) {
@@ -149,6 +191,8 @@ async function attemptSend(row) {
   // Keep the stored destination in sync with the number actually dialed.
   if (target !== row.destination) db.setOutboxDestination(row.id, target);
 
+  const segments = estimateSegments(row.body).parts;
+
   if (config.sms.dryRun) {
     const info = estimateSegments(row.body);
     log.info('sms-out', `DRY RUN (not sent): To ${target} | ${info.encoding} ${info.characters} chars, ${info.parts} segment(s)`);
@@ -156,7 +200,9 @@ async function attemptSend(row) {
     return;
   }
 
-  await paceSend();
+  if (deferForBatchGate(row, segments)) return;
+
+  await paceSend(segments);
   const result = await sendSms({
     to: target,
     body: row.body,
@@ -168,15 +214,18 @@ async function attemptSend(row) {
 
   if (result.ok) {
     if (result.smsBatchId) {
+      batchSentSegments += segments;
       db.setOutboxBatch(row.id, result.smsBatchId);
       db.scheduleOutbox(row.id, nowPlus(config.sms.deliveryFirstCheckMs));
-      log.info('sms-out', `Queued (batch ${result.smsBatchId}): To ${target}`);
+      log.info('sms-out', `Queued (batch ${result.smsBatchId}): To ${target} | ${segments} segment(s)`);
     } else if ((result.successCount || 0) > 0 && (result.failureCount || 0) === 0) {
+      batchSentSegments += segments;
       db.markOutboxSent(row.id);
       log.info('sms-out', `Sent: To ${target}`);
     } else if ((result.failureCount || 0) > 0) {
       handleRetry(row, 'Could not push to device');
     } else {
+      batchSentSegments += segments;
       db.markOutboxSent(row.id);
       log.info('sms-out', `Sent: To ${target}`);
     }
@@ -916,6 +965,7 @@ const GUI_HTML = `<!DOCTYPE html>
       <div class="config-row"><span class="key">Version</span><span class="val" id="cfg-version">-</span></div>
       <div class="config-row"><span class="key">Provider</span><span class="val" id="cfg-provider">-</span></div>
       <div class="config-row"><span class="key">Max parts</span><span class="val" id="cfg-max-parts">-</span></div>
+      <div class="config-row"><span class="key">Batching</span><span class="val" id="cfg-batch">-</span></div>
     </section>
     <section>
       <h2>Test SMS</h2>
@@ -950,6 +1000,7 @@ const GUI_HTML = `<!DOCTYPE html>
   const cfgVersion = document.getElementById('cfg-version');
   const cfgProvider = document.getElementById('cfg-provider');
   const cfgMaxParts = document.getElementById('cfg-max-parts');
+  const cfgBatch = document.getElementById('cfg-batch');
   const destList = document.getElementById('dest-list');
   const destInput = document.getElementById('dest-input');
   const destAddBtn = document.getElementById('dest-add-btn');
@@ -1018,6 +1069,9 @@ const GUI_HTML = `<!DOCTYPE html>
     cfgVersion.textContent = cfg.version ? 'v' + cfg.version : '-';
 
     cfgMaxParts.textContent = cfg.maxParts ? String(cfg.maxParts) : 'No cap';
+    cfgBatch.textContent = cfg.batchSegments
+      ? cfg.batchSegments + ' seg / ' + Math.round((cfg.batchCooldownMs || 0) / 60000) + ' min'
+      : 'Off';
 
     const provider = cfg.provider || '';
     cfgProvider.textContent = provider || 'offline';
