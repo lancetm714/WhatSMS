@@ -3,6 +3,16 @@
 All notable changes to WhatSMS are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.8] - 2026-11-03
+
+### Fixed
+
+- The dashboard no longer labels a carrier-accepted message as "Delivered".
+  It now logs **Sent (carrier accepted, no delivery confirmation)** when textbee
+  reports only `sent`, and **Delivered (handset confirmed)** when the carrier
+  confirms delivery. This makes it possible to tell whether a message actually
+  reached the handset.
+
 ## [1.1.7] - 2026-11-03
 
 ### Changed
@@ -116,6 +126,7 @@ All notable changes to WhatSMS are documented here. This project follows
 - SQLite persistence across restarts.
 - Docker image published to `ghcr.io/lancetm714/whatsms`.
 
+[1.1.8]: https://github.com/lancetm714/WhatSMS/compare/v1.1.7...v1.1.8
 [1.1.7]: https://github.com/lancetm714/WhatSMS/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/lancetm714/WhatSMS/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/lancetm714/WhatSMS/compare/v1.1.4...v1.1.5
