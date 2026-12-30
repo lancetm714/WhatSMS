@@ -114,9 +114,12 @@ function deriveDelivery(batch, messages) {
   const failureCount = batch?.failureCount || 0;
 
   if (msgStatus === 'failed' || batchStatus === 'failed') return 'failed';
-  if (msgStatus === 'delivered' || msgStatus === 'sent') return 'success';
-  if (batchStatus === 'completed' || batchStatus === 'delivered' || batchStatus === 'sent') {
-    return failureCount > 0 && successCount === 0 ? 'failed' : 'success';
+  if (msgStatus === 'delivered' || batchStatus === 'delivered') return 'delivered';
+  if (msgStatus === 'sent' || batchStatus === 'sent') return 'sent';
+  if (batchStatus === 'completed') {
+    if (failureCount > 0 && successCount === 0) return 'failed';
+    if ((batch?.deliveredCount || 0) > 0) return 'delivered';
+    return 'sent';
   }
   return 'pending';
 }
@@ -212,10 +215,14 @@ async function checkDelivery(row) {
   }
 
   const delivery = deriveDelivery(result.batch, result.messages);
-  if (delivery === 'success') {
+  if (delivery === 'delivered' || delivery === 'sent') {
     const smsId = result.messages?.[0]?._id || null;
     db.markOutboxSent(row.id, smsId);
-    log.info('sms-out', `Delivered: To ${row.destination}`);
+    if (delivery === 'delivered') {
+      log.info('sms-out', `Delivered (handset confirmed): To ${row.destination}`);
+    } else {
+      log.info('sms-out', `Sent (carrier accepted, no delivery confirmation): To ${row.destination}`);
+    }
   } else if (delivery === 'failed') {
     const err = result.messages?.[0]?.errorMessage || result.messages?.[0]?.errorCode || result.batch?.error || 'Delivery failed';
     if (isRateLimitError(err)) {
